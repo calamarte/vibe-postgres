@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:18
+    container_name: pg-course
+    environment:
+      POSTGRES_USER: student
+      POSTGRES_PASSWORD: student
+      POSTGRES_DB: course
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_course_data:/var/lib/postgresql/data
+      - ./init:/docker-entrypoint-initdb.d
+    command:
+      - "postgres"
+      - "-c" # enable pg_stat_statements
+      - "shared_preload_libraries=pg_stat_statements"
+      - "-c"
+      - "pg_stat_statements.track=all"
+      - "-c" # useful defaults for learning
+      - "log_statement=all"
+      - "-c"
+      - "log_min_duration_statement=0"
+
+volumes:
+  pg_course_data:
