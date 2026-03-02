@@ -157,3 +157,192 @@
 -- -------------------------------------------------------------
 
 
+
+-- =============================================================
+-- SOLUTIONS
+-- =============================================================
+/*
+
+-- Exercise 1:
+SELECT
+    p.name,
+    p.price,
+    ROUND((SELECT AVG(price) FROM products), 2) AS avg_price
+FROM products p
+WHERE p.price > (SELECT AVG(price) FROM products)
+ORDER BY p.price DESC;
+
+
+-- Exercise 2:
+SELECT
+    p.name,
+    p.category_id,
+    p.price,
+    ROUND(
+        (SELECT AVG(p2.price)
+         FROM products p2
+         WHERE p2.category_id = p.category_id),
+        2
+    ) AS cat_avg_price
+FROM products p
+WHERE p.price > (
+    SELECT AVG(p2.price)
+    FROM products p2
+    WHERE p2.category_id = p.category_id
+)
+ORDER BY p.category_id, p.price DESC;
+
+
+-- Exercise 3:
+-- Version a)
+SELECT c.first_name, c.last_name, c.email
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL
+ORDER BY c.last_name;
+
+-- Version b)
+SELECT c.first_name, c.last_name, c.email
+FROM customers c
+WHERE NOT EXISTS (
+    SELECT 1 FROM orders o WHERE o.customer_id = c.id
+)
+ORDER BY c.last_name;
+
+
+-- Exercise 4:
+SELECT c.first_name, c.last_name
+FROM customers c
+WHERE EXISTS (
+    SELECT 1 FROM orders o WHERE o.customer_id = c.id
+)
+AND EXISTS (
+    SELECT 1 FROM reviews r WHERE r.customer_id = c.id
+)
+ORDER BY c.last_name;
+
+
+-- Exercise 5:
+WITH monthly_revenue AS (
+    SELECT
+        TO_CHAR(placed_at, 'YYYY-MM') AS month,
+        SUM(total) AS revenue
+    FROM orders
+    WHERE status <> 'cancelled'
+    GROUP BY TO_CHAR(placed_at, 'YYYY-MM')
+),
+with_prev AS (
+    SELECT
+        month,
+        revenue,
+        LAG(revenue) OVER (ORDER BY month) AS prev_month_revenue
+    FROM monthly_revenue
+)
+SELECT
+    month,
+    revenue,
+    prev_month_revenue,
+    ROUND(
+        ((revenue - prev_month_revenue) / prev_month_revenue * 100)::NUMERIC,
+        1
+    ) AS growth_pct
+FROM with_prev
+ORDER BY month;
+
+
+-- Exercise 6:
+SELECT
+    c.name  AS category_name,
+    lp.name AS product_name,
+    lp.price
+FROM categories c
+JOIN LATERAL (
+    SELECT p.name, p.price
+    FROM products p
+    WHERE p.category_id = c.id
+    ORDER BY p.price DESC
+    LIMIT 2
+) lp ON TRUE
+ORDER BY c.name, lp.price DESC;
+
+
+-- Exercise 7:
+-- Part a)
+SELECT product_id
+FROM order_items
+EXCEPT
+SELECT product_id
+FROM reviews
+ORDER BY product_id;
+
+-- Part b)
+SELECT customer_id
+FROM orders
+INTERSECT
+SELECT customer_id
+FROM reviews
+ORDER BY customer_id;
+
+
+-- Exercise 8:
+SELECT
+    e1.name       AS higher_paid,
+    e2.name       AS lower_paid,
+    e1.department,
+    e1.salary - e2.salary AS salary_diff
+FROM employees e1
+JOIN employees e2
+    ON e1.department = e2.department
+   AND e1.salary > e2.salary
+WHERE (e1.salary - e2.salary) > 30000
+ORDER BY salary_diff DESC;
+
+
+-- Exercise 9:
+WITH MATERIALIZED product_stats AS (
+    SELECT
+        product_id,
+        ROUND(AVG(rating)::NUMERIC, 1) AS avg_rating,
+        COUNT(*) AS review_count
+    FROM reviews
+    GROUP BY product_id
+)
+SELECT
+    p.name,
+    ps.avg_rating,
+    ps.review_count,
+    COUNT(ps2.product_id) AS products_ranked_above
+FROM products p
+JOIN product_stats ps ON ps.product_id = p.id
+LEFT JOIN product_stats ps2
+    ON ps2.product_id <> p.id
+   AND ps2.avg_rating > ps.avg_rating
+   AND EXISTS (
+       SELECT 1 FROM products p2
+       WHERE p2.id = ps2.product_id
+         AND p2.category_id = p.category_id
+   )
+GROUP BY p.name, ps.avg_rating, ps.review_count
+ORDER BY ps.avg_rating DESC, p.name;
+
+
+-- Exercise 10:
+SELECT c.name AS category_name
+FROM categories c
+WHERE EXISTS (
+    SELECT 1 FROM products p WHERE p.category_id = c.id
+)
+AND NOT EXISTS (
+    SELECT 1
+    FROM products p
+    JOIN LATERAL (
+        SELECT 1
+        FROM order_items oi
+        WHERE oi.product_id = p.id
+        LIMIT 1
+    ) sold ON TRUE
+    WHERE p.category_id = c.id
+)
+ORDER BY c.name;
+
+*/

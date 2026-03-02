@@ -159,3 +159,133 @@
 -- -------------------------------------------------------------
 
 
+
+-- =============================================================
+-- SOLUTIONS
+-- =============================================================
+/*
+
+-- Exercise 1:
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE tablename = 'products'
+ORDER BY indexname;
+
+
+-- Exercise 2:
+EXPLAIN SELECT * FROM orders WHERE total > 1000;
+-- (Paste the plan as a comment after running)
+-- a) Likely a Seq Scan on a small table
+-- b) Check "rows=" in the output
+
+-- Create an index to help:
+CREATE INDEX idx_orders_total ON orders(total);
+
+-- Run EXPLAIN again:
+EXPLAIN SELECT * FROM orders WHERE total > 1000;
+-- On a small table, the planner may still choose Seq Scan
+
+
+-- Exercise 3:
+CREATE INDEX idx_products_lower_name ON products(lower(name));
+
+SELECT * FROM products WHERE lower(name) = 'dune';
+
+EXPLAIN ANALYZE SELECT * FROM products WHERE lower(name) = 'dune';
+-- (Paste the plan as a comment after running)
+
+
+-- Exercise 4:
+CREATE INDEX idx_orders_active
+    ON orders(customer_id, placed_at)
+    WHERE status NOT IN ('delivered', 'cancelled');
+
+SELECT *
+FROM orders
+WHERE customer_id = 1
+  AND status NOT IN ('delivered', 'cancelled');
+
+EXPLAIN SELECT *
+FROM orders
+WHERE customer_id = 1
+  AND status NOT IN ('delivered', 'cancelled');
+-- Should show an Index Scan using idx_orders_active
+
+
+-- Exercise 5:
+CREATE INDEX idx_products_category_cover
+    ON products(category_id) INCLUDE (name, price);
+
+VACUUM products;
+
+EXPLAIN ANALYZE
+SELECT name, price FROM products WHERE category_id = 2;
+-- Should show "Index Only Scan"
+
+
+-- Exercise 6:
+EXPLAIN ANALYZE
+SELECT name, price
+FROM products
+WHERE metadata @> '{"brand": "Sony"}';
+-- Should show a Bitmap Index Scan on idx_products_metadata
+
+
+-- Exercise 7:
+CREATE INDEX idx_orders_multi
+    ON orders(customer_id, status, placed_at);
+
+-- a) Uses the index (leading column match):
+EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 3;
+
+-- b) Uses the index (first two columns match):
+EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 3 AND status = 'delivered';
+
+-- c) Does NOT use the index (skips leading column):
+EXPLAIN ANALYZE SELECT * FROM orders WHERE status = 'delivered';
+
+-- d) Uses the index (leading column + sort on third):
+EXPLAIN ANALYZE SELECT * FROM orders WHERE customer_id = 3 ORDER BY placed_at;
+
+
+-- Exercise 8:
+CREATE INDEX idx_orders_status ON orders(status);
+
+EXPLAIN ANALYZE
+SELECT * FROM orders
+WHERE customer_id = 5 OR status = 'pending';
+-- Should show BitmapOr combining two Bitmap Index Scans
+-- (Paste the plan as a comment after running)
+
+
+-- Exercise 9:
+
+-- Part a)
+SELECT relname       AS tablename,
+       indexrelname,
+       idx_scan,
+       idx_tup_read
+FROM pg_stat_user_indexes
+ORDER BY idx_scan DESC
+LIMIT 5;
+
+-- Part b)
+SELECT relname       AS tablename,
+       indexrelname,
+       idx_scan,
+       idx_tup_read
+FROM pg_stat_user_indexes
+WHERE idx_scan = 0
+ORDER BY indexrelname;
+
+
+-- Exercise 10:
+SELECT relname                                               AS tablename,
+       pg_size_pretty(pg_relation_size(relid))               AS table_size,
+       pg_size_pretty(pg_indexes_size(relid))                AS indexes_size,
+       pg_size_pretty(pg_total_relation_size(relid))         AS total_size
+FROM pg_stat_user_tables
+WHERE schemaname = 'public'
+ORDER BY pg_total_relation_size(relid) DESC;
+
+*/

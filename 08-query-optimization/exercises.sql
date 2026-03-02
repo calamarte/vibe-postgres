@@ -183,3 +183,160 @@
 -- -------------------------------------------------------------
 
 
+
+-- =============================================================
+-- SOLUTIONS
+-- =============================================================
+/*
+
+-- Exercise 1:
+EXPLAIN ANALYZE
+SELECT * FROM products WHERE price > 100;
+-- a) Likely Seq Scan (small table)
+-- b) Compare "rows=..." estimated vs "rows=..." actual
+-- c) Check "Execution Time:" at the bottom of the plan
+
+
+-- Exercise 2:
+CREATE INDEX idx_products_price ON products(price);
+
+EXPLAIN ANALYZE
+SELECT * FROM products WHERE price > 100;
+-- On 20 rows the planner may still prefer Seq Scan
+
+EXPLAIN ANALYZE
+SELECT * FROM products WHERE price > 2000;
+-- More selective — planner may choose Index Scan
+
+
+-- Exercise 3:
+EXPLAIN ANALYZE
+SELECT * FROM orders WHERE status = 'pending';
+-- Compare estimated rows vs actual rows
+
+ANALYZE orders;
+
+EXPLAIN ANALYZE
+SELECT * FROM orders WHERE status = 'pending';
+-- After ANALYZE, estimates should be more accurate
+
+
+-- Exercise 4:
+EXPLAIN ANALYZE
+SELECT c.first_name, c.last_name, o.total
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+WHERE o.status = 'delivered'
+ORDER BY o.total DESC;
+-- a) Likely Hash Join or Nested Loop (small tables)
+-- b) ORDER BY satisfied via Sort node
+-- c) Outer/inner depend on the chosen join strategy
+
+
+-- Exercise 5:
+CREATE INDEX IF NOT EXISTS idx_orders_placed_at ON orders(placed_at);
+
+-- Version A (function on column — cannot use index):
+EXPLAIN ANALYZE
+SELECT * FROM orders
+WHERE EXTRACT(MONTH FROM placed_at) = 6;
+
+-- Version B (range condition — can use index):
+EXPLAIN ANALYZE
+SELECT * FROM orders
+WHERE placed_at >= '2024-06-01' AND placed_at < '2024-07-01';
+-- Version B can use the B-tree index; Version A requires Seq Scan
+
+
+-- Exercise 6:
+-- Version A (IN):
+EXPLAIN ANALYZE
+SELECT * FROM customers
+WHERE id IN (SELECT customer_id FROM orders WHERE total > 1000);
+
+-- Version B (EXISTS):
+EXPLAIN ANALYZE
+SELECT * FROM customers c
+WHERE EXISTS (
+    SELECT 1 FROM orders o
+    WHERE o.customer_id = c.id AND o.total > 1000
+);
+-- In modern PostgreSQL, both are typically optimized to the same
+-- plan (Semi Join). Execution times should be very similar.
+
+
+-- Exercise 7:
+CREATE INDEX idx_orders_cover
+    ON orders(customer_id) INCLUDE (total, status);
+
+VACUUM orders;
+
+EXPLAIN ANALYZE
+SELECT customer_id, total, status
+FROM orders WHERE customer_id = 5;
+-- Should show "Index Only Scan" with "Heap Fetches: 0"
+
+
+-- Exercise 8:
+-- Step 1: Run initial EXPLAIN ANALYZE
+EXPLAIN ANALYZE
+SELECT p.name, c.name AS category, AVG(r.rating) AS avg_rating
+FROM products p
+JOIN categories c ON c.id = p.category_id
+JOIN reviews r ON r.product_id = p.id
+GROUP BY p.id, p.name, c.name
+ORDER BY avg_rating DESC;
+
+-- Step 2: The most expensive node is likely the join on reviews
+-- Step 3: Create an index on reviews(product_id):
+CREATE INDEX idx_reviews_product_id ON reviews(product_id);
+
+-- Step 4: Run again:
+EXPLAIN ANALYZE
+SELECT p.name, c.name AS category, AVG(r.rating) AS avg_rating
+FROM products p
+JOIN categories c ON c.id = p.category_id
+JOIN reviews r ON r.product_id = p.id
+GROUP BY p.id, p.name, c.name
+ORDER BY avg_rating DESC;
+-- The reviews join should now use an index scan
+
+
+-- Exercise 9:
+SELECT LEFT(query, 80)                        AS query,
+       calls,
+       ROUND(mean_exec_time::numeric, 2)      AS avg_ms,
+       ROUND(total_exec_time::numeric, 2)     AS total_ms
+FROM pg_stat_statements
+ORDER BY total_ms DESC
+LIMIT 5;
+
+
+-- Exercise 10:
+-- Status column:
+SELECT attname,
+       n_distinct,
+       most_common_vals,
+       most_common_freqs,
+       correlation
+FROM pg_stats
+WHERE tablename = 'orders'
+  AND attname = 'status';
+
+-- Placed_at column:
+SELECT attname,
+       n_distinct,
+       most_common_vals,
+       most_common_freqs,
+       correlation
+FROM pg_stats
+WHERE tablename = 'orders'
+  AND attname = 'placed_at';
+
+-- placed_at likely has a correlation close to 1.0 (rows inserted
+-- in chronological order), while status has lower correlation.
+-- Higher correlation means index scans are more efficient because
+-- logically adjacent rows are also physically adjacent on disk,
+-- reducing random I/O.
+
+*/

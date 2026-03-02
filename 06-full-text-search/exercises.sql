@@ -153,3 +153,102 @@
 -- Part b)
 
 
+
+-- =============================================================
+-- SOLUTIONS
+-- =============================================================
+/*
+
+-- Exercise 1:
+SELECT name, price
+FROM products
+WHERE search_vec @@ to_tsquery('english', 'laptop')
+ORDER BY price DESC;
+
+
+-- Exercise 2:
+SELECT name, price
+FROM products
+WHERE search_vec @@ to_tsquery('english', 'book & programming')
+ORDER BY name;
+
+
+-- Exercise 3:
+SELECT name, price,
+       ROUND(ts_rank_cd(search_vec, to_tsquery('english', 'laptop | phone'))::numeric, 4) AS rank
+FROM products
+WHERE search_vec @@ to_tsquery('english', 'laptop | phone')
+ORDER BY rank DESC;
+
+
+-- Exercise 4:
+SELECT name
+FROM products
+WHERE search_vec @@ phraseto_tsquery('english', 'cast iron');
+
+
+-- Exercise 5:
+SELECT name, price
+FROM products
+WHERE to_tsvector('english', name || ' ' || coalesce(array_to_string(tags, ' '), ''))
+      @@ websearch_to_tsquery('english', 'fiction -programming')
+ORDER BY name;
+
+
+-- Exercise 6:
+SELECT name,
+       ROUND(ts_rank_cd(
+           setweight(to_tsvector('english', name), 'A') ||
+           setweight(to_tsvector('english', coalesce(array_to_string(tags, ' '), '')), 'B'),
+           to_tsquery('english', 'ergonomic')
+       )::numeric, 4) AS rank
+FROM products
+WHERE (setweight(to_tsvector('english', name), 'A') ||
+       setweight(to_tsvector('english', coalesce(array_to_string(tags, ' '), '')), 'B'))
+      @@ to_tsquery('english', 'ergonomic')
+ORDER BY rank DESC;
+
+
+-- Exercise 7:
+SELECT name,
+       ts_headline('english',
+           name || ' ' || coalesce(array_to_string(tags, ' '), ''),
+           to_tsquery('english', 'laptop'),
+           'StartSel=<<, StopSel=>>, MaxWords=15, MinWords=3'
+       ) AS headline
+FROM products
+WHERE search_vec @@ to_tsquery('english', 'laptop')
+ORDER BY name;
+
+
+-- Exercise 8:
+SELECT name
+FROM products
+WHERE search_vec @@ to_tsquery('english', 'pro:*')
+ORDER BY name;
+
+
+-- Exercise 9:
+SELECT product_id, title, rating
+FROM reviews
+WHERE to_tsvector('english', coalesce(title, '') || ' ' || coalesce(body, ''))
+      @@ to_tsquery('english', 'best & invest:*')
+ORDER BY rating DESC, title;
+
+
+-- Exercise 10:
+
+-- Part a)
+SELECT name,
+       ROUND(similarity(name, 'ergonmic')::numeric, 2) AS similarity_score
+FROM products
+WHERE similarity(name, 'ergonmic') > 0.2
+ORDER BY similarity_score DESC;
+
+-- Part b)
+SELECT name
+FROM products
+WHERE search_vec @@ to_tsquery('english', 'ergonomic')
+ORDER BY name;
+
+*/

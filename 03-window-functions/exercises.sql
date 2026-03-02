@@ -155,3 +155,168 @@
 -- -------------------------------------------------------------
 
 
+
+-- =============================================================
+-- SOLUTIONS
+-- =============================================================
+/*
+
+-- Exercise 1:
+SELECT
+    name,
+    price,
+    ROW_NUMBER() OVER (ORDER BY price DESC) AS row_num,
+    RANK()       OVER (ORDER BY price DESC) AS rnk,
+    DENSE_RANK() OVER (ORDER BY price DESC) AS dense_rnk
+FROM products
+ORDER BY price DESC;
+
+
+-- Exercise 2:
+WITH ranked AS (
+    SELECT
+        c.name   AS category_name,
+        p.name   AS product_name,
+        p.price,
+        DENSE_RANK() OVER (
+            PARTITION BY p.category_id ORDER BY p.price DESC
+        ) AS rank_in_category
+    FROM products p
+    JOIN categories c ON c.id = p.category_id
+)
+SELECT category_name, product_name, price, rank_in_category
+FROM ranked
+WHERE rank_in_category <= 2
+ORDER BY category_name, rank_in_category;
+
+
+-- Exercise 3:
+WITH monthly AS (
+    SELECT
+        TO_CHAR(placed_at, 'YYYY-MM') AS month,
+        COUNT(*) AS order_count
+    FROM orders
+    GROUP BY TO_CHAR(placed_at, 'YYYY-MM')
+)
+SELECT
+    month,
+    order_count,
+    LAG(order_count) OVER (ORDER BY month) AS prev_month_count,
+    order_count - LAG(order_count) OVER (ORDER BY month) AS change
+FROM monthly
+ORDER BY month;
+
+
+-- Exercise 4:
+SELECT
+    customer_id,
+    id AS order_id,
+    placed_at,
+    total,
+    LEAD(placed_at) OVER (
+        PARTITION BY customer_id ORDER BY placed_at
+    ) AS next_order_date
+FROM orders
+WHERE status <> 'cancelled'
+ORDER BY customer_id, placed_at;
+
+
+-- Exercise 5:
+SELECT
+    customer_id,
+    id AS order_id,
+    placed_at,
+    total,
+    SUM(total) OVER (
+        PARTITION BY customer_id
+        ORDER BY placed_at
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS running_total
+FROM orders
+WHERE status <> 'cancelled'
+ORDER BY customer_id, placed_at;
+
+
+-- Exercise 6:
+SELECT
+    id AS order_id,
+    placed_at,
+    total,
+    ROUND(
+        AVG(total) OVER (
+            ORDER BY placed_at
+            ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+        ),
+        2
+    ) AS moving_avg_3
+FROM orders
+WHERE status <> 'cancelled'
+ORDER BY placed_at;
+
+
+-- Exercise 7:
+SELECT
+    department,
+    name,
+    salary,
+    FIRST_VALUE(name) OVER w AS highest_paid,
+    LAST_VALUE(name)  OVER w AS lowest_paid
+FROM employees
+WINDOW w AS (
+    PARTITION BY department
+    ORDER BY salary DESC
+    ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+)
+ORDER BY department, salary DESC;
+
+
+-- Exercise 8:
+SELECT
+    name,
+    department,
+    salary,
+    NTILE(4) OVER (ORDER BY salary DESC) AS quartile
+FROM employees
+ORDER BY quartile, salary DESC;
+
+
+-- Exercise 9:
+SELECT
+    customer_id,
+    id    AS order_id,
+    status,
+    total,
+    COUNT(*) OVER (PARTITION BY customer_id) AS total_orders,
+    COUNT(*) FILTER (WHERE status = 'delivered')
+             OVER (PARTITION BY customer_id) AS delivered_orders
+FROM orders
+ORDER BY customer_id, placed_at;
+
+
+-- Exercise 10:
+WITH order_dates AS (
+    SELECT DISTINCT placed_at::DATE AS order_date
+    FROM orders
+),
+numbered AS (
+    SELECT
+        order_date,
+        ROW_NUMBER() OVER w AS rn
+    FROM order_dates
+    WINDOW w AS (ORDER BY order_date)
+),
+islands AS (
+    SELECT
+        order_date,
+        order_date - rn::INT AS island
+    FROM numbered
+)
+SELECT
+    MIN(order_date) AS streak_start,
+    MAX(order_date) AS streak_end,
+    COUNT(*)        AS streak_length
+FROM islands
+GROUP BY island
+ORDER BY streak_start;
+
+*/
